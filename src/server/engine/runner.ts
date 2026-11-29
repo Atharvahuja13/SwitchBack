@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { sampleAudienceTraits } from '../../shared/audience.js';
+import { isTransientIdentityEvaluation } from '../flagsmith/sdk-request.js';
 import { chromium, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import type { BrowserEvidence, CandidateMap, Experiment, FlagMap, Journey, AssertionResult } from '../../shared/contracts.js';
 import type { FlagsmithConnection, ManagedFeatureState } from '../flagsmith/client.js';
@@ -88,7 +90,7 @@ async function protectFormField(page: Page, selector: string): Promise<void> {
   }
 }
 
-export async function preparePage(browser: Browser, appOrigin: string, flagsmithOrigin: string, allowMutatingRequests: boolean, evidence: BrowserEvidence, signal?: AbortSignal): Promise<{ context: BrowserContext; page: Page }> {
+export async function preparePage(browser: Browser, appOrigin: string, flagsmithOrigin: string, allowMutatingRequests: boolean, evidence: BrowserEvidence, signal?: AbortSignal, evaluation?: { endpoint: string; environmentKey: string; identity: string; traits: Record<string, string | number | boolean> }): Promise<{ context: BrowserContext; page: Page }> {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1, reducedMotion: 'reduce', serviceWorkers: 'block' });
   signal?.addEventListener('abort', () => { void context.close().catch(() => undefined); }, { once: true });
   const page = await context.newPage();
@@ -105,7 +107,8 @@ export async function preparePage(browser: Browser, appOrigin: string, flagsmith
         return route.abort('blockedbyclient');
       }
       const sameOriginWriteApproved = url.origin === appOrigin && allowMutatingRequests;
-      if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method().toUpperCase()) && !sameOriginWriteApproved) {
+      const transientEvaluation = evaluation && request.method() === 'POST' && url.origin === flagsmithOrigin && url.pathname === evaluation.endpoint && !url.search && request.headers()['x-environment-key'] === evaluation.environmentKey && isTransientIdentityEvaluation(request.postDataJSON(), evaluation.traits, evaluation.identity);
+      if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method().toUpperCase()) && !sameOriginWriteApproved && !transientEvaluation) {
         evidence.blockedRequests += 1;
         return route.abort('blockedbyclient');
       }
@@ -138,6 +141,7 @@ async function executeJourney(page: Page, journey: Journey, appUrl: string, envi
       const target = new URL(step.path, base);
       if (target.origin !== base.origin) throw new Error('Navigation left the approved application origin and was stopped.');
       target.searchParams.set('switchback_identity', identity);
+      if (base.searchParams.has('switchback_cohort')) target.searchParams.set('switchback_cohort', base.searchParams.get('switchback_cohort')!);
       await page.goto(target.toString(), { waitUntil: 'domcontentloaded' });
       await verifyBrowserEvaluation(page, environmentKey, identity, expected);
     } else if (step.type === 'click') {
@@ -208,7 +212,8 @@ export async function runReplay(browser: Browser, options: RunOptions): Promise<
     const original = toFlagMap(baselineStates);
     changedNames = Object.keys(options.candidate).filter((name) => original[name]?.enabled !== options.candidate[name]);
     const restoreStates = baselineStates.filter((state) => changedNames.includes(state.name));
-    baselineFlags = await evaluateFlags(options.connection, options.identity);
+    const traits = sampleAudienceTraits(options.journey.appUrl);
+    baselineFlags = await evaluateFlags(options.connection, options.identity, traits);
 
     if (restoreStates.length > 0) {
       createMutationLease({
@@ -223,7 +228,7 @@ export async function runReplay(browser: Browser, options: RunOptions): Promise<
       }, mutationLeasePath());
     }
     await writeCandidate(options.connection, baselineStates, Object.fromEntries(changedNames.map((name) => [name, options.candidate[name]])));
-    candidateFlags = await evaluateFlags(options.connection, options.identity);
+    candidateFlags = await evaluateFlags(options.connection, options.identity, traits);
     assertCandidateEvaluated(options.candidate, candidateFlags);
 
     assertNotAborted(options.signal);
@@ -231,7 +236,7 @@ export async function runReplay(browser: Browser, options: RunOptions): Promise<
     const runSignal = options.signal
       ? AbortSignal.any([options.signal, AbortSignal.timeout(60_000)])
       : AbortSignal.timeout(60_000);
-    const pageContext = await preparePage(browser, origin, flagsmithOrigin, options.journey.allowMutatingRequests, evidence, runSignal);
+    const pageContext = await preparePage(browser, origin, flagsmithOrigin, options.journey.allowMutatingRequests, evidence, runSignal, { endpoint: new URL(`${options.connection.apiUrl}/identities/`).pathname, environmentKey: options.connection.environmentKey, identity: options.identity, traits });
     context = pageContext.context;
     page = pageContext.page;
     assertions = await executeJourney(page, options.journey, options.journey.appUrl, options.connection.environmentKey, options.identity, candidateFlags);

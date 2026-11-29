@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-hosted/
 .switchback/
 .switchback-e2e/
 outputs/
@@ -11,3 +12,4 @@ playwright-report/
 test-results/
 *.log
 .DS_Store
+.vercel/

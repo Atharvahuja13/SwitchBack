@@ -1,4 +1,4 @@
-import type { ConnectionSummary, Experiment, Journey, PlaygroundReadiness, WorkspaceStatus } from './shared/contracts.js';
+import type { ConnectionSummary, Experiment, Journey, PlaygroundReadiness, ToolingAudit, WorkspaceStatus } from './shared/contracts.js';
 
 export type Job = {
   id: string;
@@ -35,6 +35,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  auditTooling: () => request<{ audit: ToolingAudit }>('/api/tooling/audit', { method: 'POST', body: '{}' }),
   status: () => request<WorkspaceStatus>('/api/status'),
   playgroundStatus: () => request<PlaygroundReadiness>('/api/playground/status'),
   connection: () => request<{ connection: ConnectionSummary | null }>('/api/connection'),

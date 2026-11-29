@@ -32,8 +32,7 @@ export async function initializeSwitchbackFlagsmith(client: IFlagsmith, options:
   await client.init({
     api,
     environmentID: options.environmentKey,
-    identity,
-    traits: options.traits,
+    evaluationContext: { identity: { identifier: identity, transient: true, traits: options.traits } },
     enableAnalytics: false,
     realtime: false,
     cacheFlags: false,

@@ -163,6 +163,19 @@ try {
   await button('Help · resume playground guide').click();
   await expect(button('Sandbox ready')).toBeVisible();
   await nav('Settings');
+  if (process.env.SWITCHBACK_VERIFY_TOOLING === '1') {
+    const responsePromise = page.waitForResponse((response) => response.url().endsWith('/api/tooling/audit'), { timeout: 130000 });
+    await button('Run Flagsmith tooling check').click();
+    const response = await responsePromise;
+    const result = await response.json();
+    expect(response.ok(), result.error ?? 'Tooling audit should pass').toBe(true);
+    expect(result.audit.cliMatches).toBe(true);
+    expect(result.audit.mcpMatches).toBe(true);
+    await expect(page.locator('.tooling-results')).toContainText('flag states match');
+    await page.screenshot({ path: resolve(output, 'tooling-check-1440.png'), fullPage: true });
+    await writeFile(resolve(output, 'tooling-ui.json'), JSON.stringify(result, null, 2));
+    checks.push('Settings launches the official CLI and MCP audit and displays matching live sandbox states');
+  }
   await button('Delete local data').click();
   await button('Cancel').click();
   expect((await json('/api/journeys')).journeys.length).toBe(1);

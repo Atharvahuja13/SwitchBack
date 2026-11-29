@@ -46,10 +46,12 @@ try {
   const journeyName = `Recorder UI acceptance ${Date.now()}`;
   await ui.getByLabel('Journey name').fill(journeyName);
   await ui.getByLabel('Application address').fill('http://127.0.0.1:4175/');
+  if (process.env.SWITCHBACK_VERIFY_AUDIENCE === 'qa') await ui.getByLabel('Flagsmith audience').selectOption('qa');
   await ui.getByRole('button', { name: 'Start recording', exact: true }).click();
+  await expect(ui.locator('.recording-panel')).toBeVisible({ timeout: 30000 });
   await expect.poll(() => recorder !== null, { timeout: 30_000 }).toBe(true);
   const recordedBrowser = recorder as unknown as Browser;
-  await expect.poll(() => recordedBrowser.contexts()[0]?.pages().length ?? 0).toBeGreaterThan(0);
+  await expect.poll(() => recordedBrowser.contexts()[0]?.pages().length ?? 0, { timeout: 30000 }).toBeGreaterThan(0);
   const sample = recordedBrowser.contexts()[0].pages()[0];
   const order = sample.getByTestId('place-order');
   await expect(order).toBeEnabled({ timeout: 20_000 });
@@ -76,6 +78,7 @@ try {
   expect(journey.steps.map((step: { type: string }) => step.type)).toEqual(['click', 'assert-text']);
   expect(journey.steps[1].expected).toBe(successText);
   expect(journey.allowMutatingRequests).toBe(false);
+  if (process.env.SWITCHBACK_VERIFY_AUDIENCE === 'qa') expect(journey.appUrl).toContain('switchback_cohort=qa');
   const current = await (await fetch(`${origin}/api/recordings/current`)).json();
   expect(current.recording).toBeNull();
   expect(recordedBrowser.isConnected()).toBe(false);

@@ -28,6 +28,22 @@ The Northfield defect is deliberately seeded for demonstration: enabling `tax_su
 
 The conclusion is a **1-minimal failure-inducing change relative to the tested baseline**, not a global causal proof. Results that are inconsistent, interrupted, or exceed the experiment budget remain inconclusive or partial.
 
+## Flagsmith is the control plane
+
+| Capability | Actual use in Switchback |
+| --- | --- |
+| Feature flags | Official browser and server SDKs evaluate the states controlling the sample apps; every replay compares their evaluated results. |
+| Flagsmith API | Discovers and verifies the exact sandbox, applies temporary candidates, restores original states and reads them back. |
+| Self-hosted Flagsmith | The genuine pinned open-source API, PostgreSQL and Redis run locally as managed components. |
+| Remote config | JSON on `checkout_v2` supplies the checkout tax rate and delivery text. Real browser checks confirmed $52.32 for Standard and $50.40 for QA when tax is enabled. |
+| Segments | A real Flagsmith segment matches the synthetic `switchback_cohort=qa` trait and overrides the checkout configuration. Select the audience in the recorder; the engine and browser use the same audience. |
+| Flagsmith CLI | Official v2.0.0 lists flags and evaluates a synthetic identity in the Settings tooling check. |
+| Flagsmith MCP server | The official server initializes, discovers its tools, and executes read-only `list_project_features` against the same sandbox. |
+
+In **Settings → Run Flagsmith tooling check**, CLI and MCP results are compared with the real Management API. Credentials stay server-side; the MCP process stops after each audit. See `docs/flagsmith-tooling.md` for reproduction and platform support. Browser SDK identity evaluations are transient and restricted to the expected synthetic identity and traits; browser-originated Management API writes remain blocked.
+
+The nine-experiment workflow is controlled failure investigation. It does not claim use of Flagsmith's separate A/B experimentation product or Flagsmith Cloud.
+
 ## Architecture and Flagsmith integration
 
 - One Switchback interface: React/Vite on 4173, local Express API on 4174.
@@ -64,6 +80,10 @@ Switchback is a local developer tool. It is not a multi-tenant hosted service. R
 
 Before mutation, Switchback records the original flag configuration; executions serialize, restore original states, and verify the restoration. Recovery information is persisted for interrupted runs. Never delete `.switchback/` to fix startup: it contains real evidence, credentials and recovery state.
 
+## Vercel public site
+
+`vercel.json` builds with `VITE_SWITCHBACK_HOSTED=1`. This publishes the landing page, an explicitly read-only interactive view of a genuine nine-execution QA investigation, evidence downloads, and local setup instructions. The displayed data is a deliberately selected recorded example, not preloaded user workspace history. The live Flagsmith service, recorder and fresh investigation backend remain local; a separately hosted backend is required for fresh public investigations. No localhost API is silently used by the hosted interface.
+
 ## Checks
 
 ```sh
@@ -72,6 +92,10 @@ npm run build
 npm run test:e2e
 # Requires the genuine running local sandbox and sample apps:
 npm run test:product
+# Also execute the official developer-tools audit through the Settings UI:
+SWITCHBACK_VERIFY_TOOLING=1 npm run test:product
+# Real remote values, segment targeting, browser totals and restoration:
+node node_modules/tsx/dist/cli.mjs scripts/verify-audiences.mts
 SWITCHBACK_VERIFY_FULL_FLOW=1 node node_modules/tsx/dist/cli.mjs scripts/verify-recorder-ui.mts
 ```
 

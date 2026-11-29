@@ -74,6 +74,7 @@ try {
     } });
   }
   const credentials = JSON.parse(await readFile(paths.credentials, 'utf8'));
+  await run(process.execPath, [resolve(root, 'scripts/configure-audiences.mjs')]);
   // Only the public client environment key is delivered to the sample browsers.
   if (process.env.SWITCHBACK_SETUP_SKIP_SAMPLE_CONFIG !== '1') {
     for (const sample of ['checkout', 'workspace']) {

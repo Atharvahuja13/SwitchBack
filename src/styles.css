@@ -369,6 +369,19 @@ td:first-child small { display: block; margin-top: 4px; color: #6c6e77; font-siz
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
 .nav-mobile-label { display: none; }
+.hosted-notice { padding: 12px 5%; display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #eeebff; color: #50449a; font-size: 13px; }
+.hosted-notice button { display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; color: #5742ce; font: inherit; font-weight: 700; cursor: pointer; }
+.hosted-app .app-main { margin-left: 0; width: 100%; }
+.hosted-header-actions { display: flex; gap: 18px; align-items: center; }
+.hosted-evidence-notice { margin: 20px 40px 0; }
+.hosted-setup { max-width: 1000px; margin: auto; }
+.hosted-setup pre { padding: 18px; overflow-x: auto; background: #f6f5fc; border: 1px solid #e4e0f4; border-radius: 10px; line-height: 1.8; color: #45405f; }
+@media (max-width: 600px) {
+  .hosted-notice { align-items: flex-start; flex-direction: column; font-size: 12px; }
+  .hosted-app .topbar { height: auto; min-height: 70px; flex-wrap: wrap; gap: 12px; padding: 14px; }
+  .hosted-header-actions { gap: 12px; flex-wrap: wrap; }
+  .hosted-evidence-notice { margin-inline: 12px; }
+}
 @media (max-width: 1100px) {
   .landing-hero { gap: 32px; }.hero-copy h1 { font-size: 57px; }
   .workspace-content { padding-inline: 24px; }.topbar { padding-inline: 24px; }

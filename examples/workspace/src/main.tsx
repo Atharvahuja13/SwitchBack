@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createFlagsmithInstance } from '@flagsmith/flagsmith';
 import { initializeSwitchbackFlagsmith } from '@switchback/flagsmith-adapter';
+import { sampleAudienceTraits } from '../../../src/shared/audience';
 import './styles.css';
 
 type Flags = Record<string, { enabled: boolean; value: string | number | boolean | null }>;
@@ -26,7 +27,7 @@ function Workspace() {
         return;
       }
       try {
-        await initializeSwitchbackFlagsmith(flagsmith, { apiUrl, environmentKey, identity });
+        await initializeSwitchbackFlagsmith(flagsmith, { apiUrl, environmentKey, identity, traits: sampleAudienceTraits(window.location.href) });
         if (!cancelled) { setFlags(window.__SWITCHBACK_EVALUATION__?.flags ?? {}); setLoading(false); }
       } catch {
         if (!cancelled) { setProblem('Flagsmith could not be reached. Check the API URL, environment key, and local instance status.'); setLoading(false); }

@@ -1,3 +1,5 @@
+import { isSafeSampleAudienceQuery, sampleAudienceTraits } from '../../shared/audience.js';
+import { isTransientIdentityEvaluation } from '../flagsmith/sdk-request.js';
 import { randomUUID } from 'node:crypto';
 import { chromium, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import type { Journey, JourneyStep } from '../../shared/contracts.js';
@@ -116,11 +118,11 @@ export class JourneyRecordingSession {
     this.lastNavigationPath = new URL(input.appUrl).pathname;
   }
 
-  static async start(browser: Browser, input: RecordingStartInput, options: { flagsmithApiUrl?: string; closeBrowserOnStop?: boolean } = {}): Promise<JourneyRecordingSession> {
+  static async start(browser: Browser, input: RecordingStartInput, options: { flagsmithApiUrl?: string; environmentKey?: string; closeBrowserOnStop?: boolean } = {}): Promise<JourneyRecordingSession> {
     const appOrigin = await assertSafeOrigin(input.appUrl);
     const appUrl = new URL(input.appUrl);
     if (appUrl.origin !== appOrigin) throw new Error('Application origin validation failed.');
-    if (appUrl.search || appUrl.hash || sensitiveValue(appUrl.pathname)) throw new Error('Recording URLs must not contain query strings, fragments, or sensitive path values.');
+    if ((appUrl.search && !isSafeSampleAudienceQuery(input.appUrl)) || appUrl.hash || sensitiveValue(appUrl.pathname)) throw new Error('Recording URLs must not contain query strings, fragments, or sensitive path values. Only the bundled sample’s synthetic audience selection is allowed.');
     if (input.allowMutatingRequests && input.writeAcknowledgement !== recorderWriteConfirmation) throw new Error('Confirm the application write risk before allowing replay writes.');
     const allowedOrigins = new Set([appOrigin]);
     if (options.flagsmithApiUrl) allowedOrigins.add(new URL(options.flagsmithApiUrl).origin);
@@ -135,7 +137,9 @@ export class JourneyRecordingSession {
         if (!session.allowedOrigins.has(url.origin)) return route.abort('blockedbyclient');
         const method = request.method().toUpperCase();
         const appWriteApproved = url.origin === appOrigin && input.allowMutatingRequests;
-        if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && !appWriteApproved) return route.abort('blockedbyclient');
+        const endpoint = options.flagsmithApiUrl ? new URL(`${options.flagsmithApiUrl.replace(/\/$/, '')}/identities/`) : null;
+        const transientEvaluation = endpoint && method === 'POST' && url.origin === endpoint.origin && url.pathname === endpoint.pathname && !url.search && options.environmentKey && request.headers()['x-environment-key'] === options.environmentKey && isTransientIdentityEvaluation(request.postDataJSON(), sampleAudienceTraits(input.appUrl));
+        if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && !appWriteApproved && !transientEvaluation) return route.abort('blockedbyclient');
         return route.continue();
       } catch { return route.abort('blockedbyclient'); }
     });

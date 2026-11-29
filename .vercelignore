@@ -1,0 +1,12 @@
+.switchback/
+.switchback-e2e/
+.env
+.env.local
+**/.env.local
+outputs/
+test-results/
+playwright-report/
+node_modules/
+dist-hosted/
+MISSION_CONTROL_REVIEW.md
+PROJECT_STATUS.md

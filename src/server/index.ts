@@ -12,6 +12,8 @@ import { connectionInputSchema, experimentInputSchema, investigationInputSchema,
 import { readLocalPlaygroundCredentials } from './playground-config.js';
 import { ensureNativePlayground } from './native-playground-runtime.js';
 import { checkDockerCompose, checkDockerDaemon } from './runtime-checks.js';
+import { auditFlagsmithTools } from './tooling-audit.js';
+import { sampleAudienceTraits } from '../shared/audience.js';
 
 const app = express();
 const port = Number(process.env.SWITCHBACK_PORT ?? 4174);
@@ -161,6 +163,14 @@ app.get('/api/recordings/current', (_request, response) => {
   return response.json({ recording: activeRecording?.status() ?? null });
 });
 
+app.post('/api/tooling/audit', requireConnection, async (_request, response) => {
+  const configured = readLocalPlaygroundCredentials().credentials;
+  if (!configured || activeConnection!.environmentKey !== configured.environmentKey || activeConnection!.apiUrl !== 'http://127.0.0.1:8000/api/v1') return response.status(409).json({ error: 'Launch the bundled Flagsmith playground before checking its developer tools.' });
+  if (activeRecording || listJobs().some((job) => ['running', 'queued'].includes(job.status))) return response.status(409).json({ error: 'Finish the current recording or investigation before auditing its sandbox.' });
+  try { return response.json({ audit: await withSandboxLock(() => auditFlagsmithTools()) }); }
+  catch (error) { return response.status(503).json({ error: sanitizeError(error) }); }
+});
+
 app.post('/api/recordings/start', async (request, response) => {
   if (activeRecording?.status().active) return response.status(409).json({ error: 'A browser journey is already being recorded.' });
   const parsed = recordingStartSchema.safeParse(request.body);
@@ -168,7 +178,7 @@ app.post('/api/recordings/start', async (request, response) => {
   let browser: Awaited<ReturnType<typeof launchRecorderBrowser>> | null = null;
   try {
     browser = await launchRecorderBrowser();
-    activeRecording = await JourneyRecordingSession.start(browser, parsed.data, { flagsmithApiUrl: activeConnection?.apiUrl });
+    activeRecording = await JourneyRecordingSession.start(browser, parsed.data, { flagsmithApiUrl: activeConnection?.apiUrl, environmentKey: activeConnection?.environmentKey });
     return response.status(201).json({ recording: activeRecording.status() });
   } catch (error) {
     await browser?.close().catch(() => undefined);
@@ -326,6 +336,7 @@ app.get('/api/investigations/:id/export', (request, response) => {
       id: journey.id,
       name: journey.name,
       appOrigin: new URL(journey.appUrl).origin,
+      sampleAudience: sampleAudienceTraits(journey.appUrl).switchback_cohort ?? null,
       version: journey.version,
       steps: journey.steps,
     } : null,

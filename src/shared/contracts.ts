@@ -20,6 +20,18 @@ export type FlagValue = { enabled: boolean; value: string | number | boolean | n
 export type FlagMap = Record<string, FlagValue>;
 export type CandidateMap = Record<string, boolean>;
 
+export type ToolingAudit = {
+  verifiedAt: string;
+  environmentName: string;
+  flagCount: number;
+  cliVersion: string;
+  cliMatches: boolean;
+  mcpServer: string;
+  mcpToolCount: number;
+  mcpReadTool: string;
+  mcpMatches: boolean;
+};
+
 export type ExperimentStatus = 'scheduled' | 'running' | 'passed' | 'failed' | 'inconclusive' | 'cancelled';
 export type FailureClass =
   | 'reproducible-failure'
