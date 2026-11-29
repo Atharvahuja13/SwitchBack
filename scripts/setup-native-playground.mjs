@@ -44,13 +44,15 @@ try {
   // Check the source revision before executing any upstream code.
   if (execFileSync('git', ['-C', paths.source, 'rev-parse', 'HEAD'], { encoding: 'utf8', timeout: 10000 }).trim() !== '5369ece3ff3aefbd021d2496f82a7ce0e9cd04d6') throw new Error('The Flagsmith source revision differs from the pinned release.');
   await run('git', ['-C', paths.source, 'diff', '--exit-code', '5369ece3ff3aefbd021d2496f82a7ce0e9cd04d6', '--', 'api']);
-  if (!(await exists(paths.python))) {
-    progress('Installing only locked production dependencies…');
-    await run(process.env.SWITCHBACK_UV ?? 'uv', ['sync', '--no-config', '--frozen', '--no-dev', '--no-install-project', '--no-cache', '--python', process.env.SWITCHBACK_PYTHON ?? 'python3.12'], { cwd: paths.api });
-  }
+  // Reconcile the lock even when Python already exists: an interrupted install
+  // can leave a virtual environment with only some of its dependencies.
+  progress('Checking the locked production dependencies…');
+  await run(process.env.SWITCHBACK_UV ?? 'uv', ['sync', '--no-config', '--frozen', '--no-dev', '--no-install-project', '--no-cache', '--python', process.env.SWITCHBACK_PYTHON ?? 'python3.12'], { cwd: paths.api });
   if (!(await exists(paths.config))) {
     const secret = () => randomBytes(32).toString('hex');
-    await writeFile(paths.config, `SWITCHBACK_DJANGO_SECRET_KEY=${secret()}\nWAREHOUSE_CREDENTIALS_SECRET=${secret()}\nSWITCHBACK_POSTGRES_DATABASE=switchback_flagsmith\nTASK_RUN_METHOD=SYNCHRONOUSLY\n`, { flag: 'wx', mode: 0o600 });
+    const database = process.env.SWITCHBACK_POSTGRES_DATABASE ?? 'switchback_flagsmith';
+    if (!/^switchback_[a-z0-9_]+$/.test(database)) throw new Error('Use a dedicated database name beginning with switchback_.');
+    await writeFile(paths.config, `SWITCHBACK_DJANGO_SECRET_KEY=${secret()}\nWAREHOUSE_CREDENTIALS_SECRET=${secret()}\nSWITCHBACK_POSTGRES_DATABASE=${database}\nTASK_RUN_METHOD=SYNCHRONOUSLY\n`, { flag: 'wx', mode: 0o600 });
   }
   const configStat = await lstat(paths.config);
   if (!configStat.isFile() || configStat.isSymbolicLink() || (configStat.mode & 0o077) !== 0) throw new Error('The Flagsmith settings file must be a private, regular owner-only file.');

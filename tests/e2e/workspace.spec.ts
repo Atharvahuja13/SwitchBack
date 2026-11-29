@@ -9,13 +9,16 @@ test('landing shows live playground readiness without fabricated history', async
   };
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Same code. Different outcomes.' })).toBeVisible();
-  await expect(page.getByText('Static illustration. No experiment has run in this workspace yet.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Connect my application' })).toBeVisible();
-  await page.getByRole('button', { name: 'Launch interactive playground' }).first().click();
+  await expect(page.locator('.hero-evidence-note')).toContainText('two fresh workaround replays passed');
+  await expect(page.getByRole('button', { name: 'Connect my application' }).first()).toBeVisible();
+  const workspace = await (await page.request.get('/api/status')).json();
+  expect(workspace.journeyCount).toBe(0);
+  expect(workspace.experimentCount).toBe(0);
+  await page.goto('/workspace');
   await expect(page.getByRole('heading', { name: 'Start with a real flag failure.' })).toBeVisible();
   await expect(page.getByText(readiness.state === 'ready' ? 'INFRASTRUCTURE READY' : 'SETUP REQUIRED')).toBeVisible();
   if (readiness.blockers[0]) await expect(page.getByText(readiness.blockers[0], { exact: true })).toBeVisible();
-  await expect(page.getByText('No sample journey or experiment history has been seeded.')).toBeVisible();
+  await expect(page.getByText('Service health is live; saved paths and investigation history only appear after genuine recordings and browser runs.')).toBeVisible();
   await expect(page.getByText('Sandbox disconnected')).toBeVisible();
 });
 

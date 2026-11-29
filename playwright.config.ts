@@ -6,16 +6,15 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   use: {
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL: 'http://127.0.0.1:4194',
     browserName: 'chromium',
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: 'npm run dev',
-    url: 'http://127.0.0.1:4173/health',
-    reuseExistingServer: true,
+    command: 'npm run build && node scripts/e2e-server.mjs',
+    url: 'http://127.0.0.1:4194/health',
+    reuseExistingServer: false,
     timeout: 120_000,
-    env: { SWITCHBACK_PORT: '4174', SWITCHBACK_DATA_DIR: '.switchback-e2e' },
   },
 });

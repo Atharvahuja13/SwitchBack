@@ -22,7 +22,7 @@ test('desktop story uses calm, reversible scenes with readable evidence', async 
   await expect(page.locator('.outcome-good .outcome-result b')).toHaveText('Order confirmed · sample order SWB-1042');
   await expect(page.locator('.outcome-bad .outcome-result b')).toHaveText('We could not calculate your total. Please try again.');
   await expect(page.locator('.outcome-bad .outcome-status')).toHaveText('Candidate · failed twice');
-  await expect(page.locator('.hero-evidence-note')).toContainText('same failure reproduced twice');
+  await expect(page.locator('.hero-evidence-note')).toContainText('two fresh workaround replays passed');
 
   const overflowAtStart = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflowAtStart).toBeLessThanOrEqual(1);
@@ -51,15 +51,15 @@ test('desktop story uses calm, reversible scenes with readable evidence', async 
 
   const stageHandle = await page.locator('.story-stage-card').evaluateHandle((element) => element);
   const isolationChapter = await showStoryScene(page, 3);
-  await expect(page.getByRole('heading', { name: 'Switchback isolated the one changed feature.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Switchback isolated Tax summary from the two-flag change.' })).toBeVisible();
   const isolationScene = page.locator('[data-story-scene="3"]');
-  await expect(page.locator('.stage-live-mark')).toContainText('Actual investigation');
-  await expect(isolationScene).toContainText('Genuine Flagsmith · four browser runs');
+  await expect(page.locator('.stage-live-mark')).toContainText('Saved execution evidence');
+  await expect(isolationScene).toContainText('Genuine Flagsmith · nine browser executions');
   await expect(isolationScene).toContainText('Original checkout');
-  await expect(isolationScene).toContainText('Tax summary on');
-  await expect(isolationScene).toContainText('Single-change cause');
+  await expect(isolationScene).toContainText('Two-flag candidate');
+  await expect(isolationScene).toContainText('Workaround verified');
   await expect(isolationScene).toContainText('Tax summary isolated');
-  await expect(isolationScene).toContainText('Four actual browser replays.');
+  await expect(isolationScene).toContainText('Nine actual browser executions');
   await expect(page.locator('[data-story-scene="0"]')).toBeAttached();
 
   const [stickyStage, stageCard, chapterBox] = await Promise.all([
@@ -84,8 +84,8 @@ test('desktop story uses calm, reversible scenes with readable evidence', async 
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await showStoryScene(page, 4);
-  await expect(page.locator('[data-story-scene="4"]')).toContainText('Verified twice');
-  await expect(page.locator('[data-story-scene="4"]')).toContainText('original journey passed twice');
+  await expect(page.locator('[data-story-scene="4"]')).toContainText('Verified · 2 fresh replays');
+  await expect(page.locator('[data-story-scene="4"]')).toContainText('Both independent workaround replays passed');
   await page.screenshot({ path: resolve(outputDir, 'landing-end-1440x900.png') });
 
   await showStoryScene(page, 0);
@@ -93,7 +93,7 @@ test('desktop story uses calm, reversible scenes with readable evidence', async 
   expect(await page.locator('.story-stage-card').evaluate((element, original) => element === original, stageHandle)).toBe(true);
   const detail = page.locator('.observed-run-detail');
   await detail.locator('summary').click();
-  await expect(detail).toContainText('final live readback confirmed all four original states');
+  await expect(detail).toContainText('final readback found no pending recovery');
 });
 
 test('mobile scene remains readable and reduced motion removes transitions', async ({ page }) => {
@@ -109,12 +109,12 @@ test('mobile scene remains readable and reduced motion removes transitions', asy
   expect(initialOverflow).toBeLessThanOrEqual(1);
 
   const isolationChapter = await showStoryScene(page, 3);
-  await expect(page.locator('[data-story-scene="3"]')).toContainText('Genuine Flagsmith · four browser runs');
+  await expect(page.locator('[data-story-scene="3"]')).toContainText('Genuine Flagsmith · nine browser executions');
   const isolationOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(isolationOverflow).toBeLessThanOrEqual(1);
   await isolationChapter.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await showStoryScene(page, 4);
-  await expect(page.locator('[data-story-scene="4"]')).toContainText('Verified twice');
+  await expect(page.locator('[data-story-scene="4"]')).toContainText('Verified · 2 fresh replays');
   await showStoryScene(page, 0);
   await expect(page.locator('[data-story-scene="0"]')).toContainText('Order confirmed · sample order SWB-1042');
 });

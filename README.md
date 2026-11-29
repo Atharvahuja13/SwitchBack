@@ -4,9 +4,9 @@ Record a passing browser journey, reproduce a feature-flag failure, and verify a
 
 Switchback uses Flagsmith's Management API to temporarily change an explicitly approved sandbox and the official JavaScript SDK to verify what the sample application actually evaluated. It runs real Chromium journeys, compares repeated outcomes, reduces the failing configuration, and saves screenshots and an exportable investigation report.
 
-## Run on the prepared demo Mac
+## Start Switchback
 
-Requires Node.js 24, installed npm dependencies and Chromium, Python 3.12, PostgreSQL 15, Redis, and the provisioned local Flagsmith sandbox. Start from this directory:
+After the one-time native setup below, start the interface, local API and both sample applications from this directory:
 
 ```sh
 npm run dev
@@ -54,9 +54,9 @@ npm run setup:native
 npm run dev
 ```
 
-Setup downloads the exact pinned official API, installs its frozen production dependencies, generates private service settings, creates a dedicated `switchback_flagsmith` database, applies upstream migrations, provisions a genuine sandbox and credentials, and configures both samples internally. Existing configured sandboxes are preserved. A database with no matching Switchback ownership marker is never reset or adopted. Setup progress and migration logs remain local under `.switchback/`. Provisioning can resume after an interrupted migration.
+Setup downloads the exact pinned official API, reconciles its frozen production dependencies, generates private service settings, creates a dedicated `switchback_flagsmith` database, applies upstream migrations, provisions a genuine sandbox and credentials, and configures both samples internally. Existing configured sandboxes are preserved. A database with no matching Switchback ownership marker is never reset or adopted. Setup progress and migration logs remain local under `.switchback/`. Provisioning can resume after an interrupted dependency install or migration. For another independent installation on the same machine, choose an unused dedicated database name with `SWITCHBACK_POSTGRES_DATABASE=switchback_other npm run setup:native`.
 
-The new-database provisioning path is tested on the prepared Mac. Installation of the system prerequisites on another Mac and the container route remain separate checks; this is not a universal Windows/Linux installer. Keep at least 1 GiB free before setup, with additional space for npm and browser downloads. The pinned Flagsmith source and Python runtime occupy about 237 MiB on this Mac, excluding PostgreSQL data.
+A clean source copy was verified on this Mac with newly installed npm/Python dependencies, a separate upstream checkout, an independent database, generated credentials and no copied evidence. Its one-command startup, desktop/mobile controls, real recording and complete nine-experiment investigation all passed. System prerequisite installation on another physical machine and the container route were not exercised; the supported native platform is Apple Silicon macOS. Keep at least 1 GiB free before setup, with additional space for npm and browser downloads. The pinned Flagsmith source and Python runtime occupy about 280 MiB on this Mac, excluding PostgreSQL data.
 
 The repository includes the upstream Docker Compose configuration and a pinned resource-conscious override in `infra/flagsmith/`. The container path has not been executed on this Mac, which has no running Docker engine. It is not the verified demo path. Official deployment guidance: https://docs.flagsmith.com/deployment-self-hosting/hosting-guides/manual-installation and https://docs.flagsmith.com/deployment-self-hosting/hosting-guides/docker.
 
@@ -69,11 +69,13 @@ Before mutation, Switchback records the original flag configuration; executions 
 ```sh
 npm test
 npm run build
+npm run test:e2e
 # Requires the genuine running local sandbox and sample apps:
+npm run test:product
 SWITCHBACK_VERIFY_FULL_FLOW=1 node node_modules/tsx/dist/cli.mjs scripts/verify-recorder-ui.mts
 ```
 
-The last command starts an isolated test workspace on 4194 and drives the actual interface, recorder and investigation. It exports proof under `outputs/recorder-ui/`; it does not insert completed journeys or experiment results into the user's workspace.
+The browser regression suite builds an isolated workspace on 4194, including public routing from a hidden checkout folder. The product check drives the actual controls at desktop, tablet and phone widths, including keyboard dialogs, consent, cancellation, replay downloads, reconnect and deletion confirmation. The last command drives the real recorder and complete investigation and exports proof under `outputs/recorder-ui/`. These checks use separate workspaces and do not insert completed journeys or experiment results into the user's workspace. Run the checks sequentially because they share test port 4194.
 
 ## Attribution
 

@@ -94,7 +94,7 @@ app.get('/api/playground/status', async (_request, response) => {
   const dockerDaemonRunning = daemon.running;
   const usage = getWorkspaceSummary(connectionSummary).resourceUsage;
   const blockers = [
-    ...(!dockerComposeAvailable ? [compose.check === 'timed-out'
+    ...(!flagsmithReachable && !dockerComposeAvailable ? [compose.check === 'timed-out'
       ? 'Switchback timed out checking Docker Compose; its process environment may not resolve the installed plugin.'
       : compose.check === 'missing' ? 'Docker Compose is not installed or not visible to Switchback.'
         : 'Docker Compose was found but its version check failed.'] : []),
@@ -295,7 +295,6 @@ app.get('/api/jobs/:id', (request, response) => {
 
 app.get('/api/investigations/:id/export', (request, response) => {
   const job = getJob(request.params.id);
-  if (job && job.type !== 'investigation') return response.status(404).json({ error: 'Investigation report is not available.' });
   if (job && (job.status === 'queued' || job.status === 'running')) return response.status(409).json({ error: 'Wait for the investigation to finish before exporting its evidence.' });
 
   const experiments = (job
@@ -313,6 +312,7 @@ app.get('/api/investigations/:id/export', (request, response) => {
     generatedAt: new Date().toISOString(),
     investigation: {
       id: request.params.id,
+      type: job?.type ?? 'investigation',
       status: job?.status ?? 'evidence-only',
       startedAt: job?.startedAt ?? experiments[0]!.startedAt,
       finishedAt: job?.finishedAt ?? experiments.at(-1)!.startedAt,
@@ -391,7 +391,9 @@ app.use(errorHandler);
 const distPath = resolve('dist');
 app.use(express.static(distPath, { index: false, fallthrough: true }));
 app.get(/^(?!\/api|\/health).*/, (_request, response, next) => {
-  response.sendFile(join(distPath, 'index.html'), (error) => { if (error) next(); });
+  // Only this fixed public entry point may traverse a hidden checkout parent
+  // (for example a Codex worktree); request-selected hidden files stay blocked.
+  response.sendFile(join(distPath, 'index.html'), { dotfiles: 'allow' }, (error) => { if (error) next(); });
 });
 
 const server = app.listen(port, '127.0.0.1', () => {

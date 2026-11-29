@@ -117,7 +117,7 @@ export function cancelJob(id: string): boolean {
 export function listJobs(): Array<Omit<Job, 'controller'>> {
   // Snapshots are loaded newest-first from SQLite, and new jobs are appended
   // to the map. Keep the API order consistently newest-first in both cases.
-  return [...jobs.keys()].map((id) => getJob(id)!);
+  return [...jobs.keys()].map((id) => getJob(id)!).sort((left, right) => right.startedAt.localeCompare(left.startedAt));
 }
 
 export function clearFinishedJobs(): void {
@@ -134,10 +134,10 @@ export async function shutdownJobs(): Promise<void> {
 }
 
 function finalize(job: Job, status: JobStatus, summary: string): void {
-  job.status = status;
-  job.summary = summary;
+  job.status = job.controller.signal.aborted ? 'cancelled' : status;
+  job.summary = job.controller.signal.aborted ? 'Run cancelled. Any required sandbox recovery is shown in Settings.' : summary;
   job.finishedAt = new Date().toISOString();
-  addEvent(job, { kind: 'finished', message: summary });
+  addEvent(job, { kind: 'finished', message: job.summary });
 }
 
 function createExperimentRunner(connection: FlagsmithConnection, journey: Journey, job: Job, identity: string, browser: Browser) {

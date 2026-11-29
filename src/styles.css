@@ -368,6 +368,7 @@ td:first-child small { display: block; margin-top: 4px; color: #6c6e77; font-siz
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
+.nav-mobile-label { display: none; }
 @media (max-width: 1100px) {
   .landing-hero { gap: 32px; }.hero-copy h1 { font-size: 57px; }
   .workspace-content { padding-inline: 24px; }.topbar { padding-inline: 24px; }
@@ -1330,6 +1331,10 @@ body { background: var(--bg); color: var(--text); }
 .app-shell .step-builder, .app-shell .flag-choice, .app-shell .run-journey-label, .app-shell .mode-toggle,
 .app-shell .release-compare { color: #41475b; background: #f8f9fc; border-color: #e0e3ec; }
 .app-shell .step-builder select { color: #394055; }
+.app-shell .steps-list { background: #f8f9fc; border-color: #e0e3ec; }
+.app-shell .steps-empty { color: #6f778c; font-size: 11px; }
+.app-shell .step-fields .field > span { font-size: 11px; }
+.app-shell .step-fields .field input { min-height: 36px; font-family: inherit; font-size: 12px; }
 .app-shell .confirm-box { background: #f8f8fc; border-color: #e2e4eb; }
 .app-shell .confirm-box b { color: #3d4357; font-size: 11px; }
 .app-shell .confirm-box small { color: #6f778c; font-size: 10px; }
@@ -1341,7 +1346,7 @@ body { background: var(--bg); color: var(--text); }
 .app-shell .flag-choice-row small, .app-shell .toggle-preview { color: #71798d; font: 9px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
 .app-shell .toggle-preview.changed, .app-shell .budget-field b { color: #5749bd; }
 .app-shell .safety-hint { color: #647087; background: #f3f5fb; border-color: #e4e7ef; }
-.app-shell .modal-backdrop { background: rgba(40, 43, 61, .28); }
+.app-shell .modal-backdrop { z-index: 100; background: rgba(40, 43, 61, .28); }
 .app-shell .modal { color: #30354a; background: #fff; border-color: #e0e3ec; box-shadow: 0 24px 80px rgba(40, 43, 69, .2); }
 .app-shell .modal-head { border-bottom-color: #e7e9f0; }
 .app-shell .modal-head h2 { color: #282c40; font-size: 20px; }
@@ -1385,7 +1390,7 @@ body { background: var(--bg); color: var(--text); }
 .app-shell .info-panel > a { color: #5f50c7; font-size: 10px; }
 .app-shell .info-panel > a + a { margin-left: 12px; }
 .app-shell .toast { color: #484276; background: #fff; border-color: #dedaf3; box-shadow: 0 12px 40px rgba(38, 44, 72, .16); font-size: 11px; }
-.app-shell .toast { max-width: min(520px, calc(100vw - 28px)); line-height: 1.55; }
+.app-shell .toast { z-index: 110; max-width: min(520px, calc(100vw - 28px)); line-height: 1.55; }
 .app-shell .toast button { color: #6255bd; }
 .app-shell .global-error { color: #a43e4b; background: #fff2f2; border-color: #f0d9dc; }
 .app-shell .table-wrap th { color: #71788c; border-bottom-color: #e6e8ef; }
@@ -1457,10 +1462,30 @@ body { background: var(--bg); color: var(--text); }
   .app-shell .workspace-content { padding-inline: 12px; }
   .app-shell .guide-resume-bar { align-items: flex-start; flex-direction: column; margin-inline: 12px; }
   .app-shell .page-header h1 { font-size: 23px; }
-  .app-shell .flag-choice-row b { font-size: 9px; }
-  .app-shell .flag-choice-row small { font-size: 8px; }
+  .app-shell .flag-choice-row b { font-size: 12px; }
+  .app-shell .flag-choice-row small { font-size: 11px; }
   .app-shell .playground-guide { padding: 14px 12px 11px; }
   .app-shell .playground-guide-heading h2 { font-size: 16px; }
   .app-shell .playground-guide-steps { grid-template-columns: 1fr; }
   .app-shell .investigation-proof-strip { grid-template-columns: 1fr; }
+  .app-shell .job-heading { align-items: flex-start; flex-direction: column; }
+  .app-shell .job-heading > div { min-width: 0; max-width: 100%; }
+  .app-shell .job-heading-actions { flex-wrap: wrap; }
+  .app-shell .sidebar { inset: auto 0 0; width: 100%; height: 72px; padding: 4px 6px max(4px, env(safe-area-inset-bottom)); display: flex; flex-direction: row; align-items: center; border-top: 1px solid #e1e4ec; z-index: 40; }
+  .app-shell .sidebar-head, .app-shell .workspace-switch, .app-shell .side-section-label { display: none; }
+  .app-shell .sidebar-nav { display: flex; flex-direction: row; flex: 4; gap: 0; }
+  .app-shell .sidebar-bottom { display: contents; }
+  .app-shell .sidebar .nav-item, .app-shell .sidebar .connection-link { flex: 1; min-width: 0; height: 56px; margin: 0; padding: 5px 2px; display: flex; flex-direction: column; justify-content: center; gap: 5px; border: 0; }
+  .app-shell .sidebar .nav-item span { display: block; font-size: 9px; white-space: nowrap; }
+  .app-shell .sidebar .nav-item .nav-full-label { display: none; }
+  .app-shell .sidebar .connection-link > span:not(.connection-icon) { display: none; }
+  .app-shell .sidebar .connection-link::after { content: 'Flagsmith'; font-size: 9px; }
+  .app-shell .sidebar .connection-icon { width: 20px; height: 20px; background: transparent; }
+  .app-shell .app-main { margin-left: 0; width: 100%; padding-bottom: 88px; }
+  .app-shell .topbar { padding-inline: 12px; }
+  .app-shell .breadcrumbs > span, .app-shell .user-initial { display: none; }
+  .app-shell .topbar-right .icon-button { display: inline-flex; min-width: 36px; min-height: 36px; }
+  .app-shell .modal { max-height: calc(100dvh - 24px); }
+  .app-shell .toast { bottom: 84px; right: 14px; }
+  .app-shell .flag-choice-row { flex-wrap: wrap; }
 }

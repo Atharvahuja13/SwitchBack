@@ -22,6 +22,7 @@
     "test": "vitest run tests/unit",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:product": "npm run build && node node_modules/tsx/dist/cli.mjs scripts/verify-product.mts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

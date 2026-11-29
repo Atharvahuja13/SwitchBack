@@ -10,6 +10,39 @@ import { api, type Job, type RecordingStatus } from './api.js';
 
 type Page = 'overview' | 'journeys' | 'investigations' | 'release' | 'settings' | 'connect';
 const SANDBOX_CONFIRMATION = 'I authorize temporary changes to this isolated environment';
+
+function useModalAccessibility(onClose: () => void, active = true, busy = false) {
+  const current = useRef({ onClose, busy });
+  current.current = { onClose, busy };
+  useEffect(() => {
+    if (!active) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
+    if (!dialog) return;
+    const controls = () => [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]')].filter((element) => element.getClientRects().length);
+    const frame = requestAnimationFrame(() => (dialog.querySelector<HTMLElement>('input') ?? controls()[0])?.focus());
+    const keydown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (!current.current.busy) current.current.onClose();
+      }
+      if (event.key !== 'Tab') return;
+      const items = controls();
+      const first = items[0]; const last = items.at(-1);
+      if (!dialog.contains(document.activeElement) || (!event.shiftKey && document.activeElement === last)) {
+        event.preventDefault(); first?.focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault(); last?.focus();
+      }
+    };
+    document.addEventListener('keydown', keydown);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('keydown', keydown);
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [active]);
+}
 const playgroundGuideStorageKey = 'switchback.playground-guide';
 const savedGuideVisibility = (): boolean => {
   if (typeof window === 'undefined') return false;
@@ -21,6 +54,7 @@ const formatBytes = (bytes: number): string => bytes < 1024 * 1024
   ? `${Math.round(bytes / 1024)} KB`
   : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 const dockerComposeLabel = (playground: PlaygroundReadiness | null): string => {
+  if (playground?.flagsmithReachable) return 'Native service active · Docker is optional';
   if (!playground) return 'Checking local runtime…';
   const engine = playground.dockerDaemonRunning
     ? 'engine running'
@@ -176,7 +210,7 @@ function Landing({ onPlayground, onConnect }: { onPlayground: () => void; onConn
             <figure className="outcome-card outcome-good"><figcaption><span className="outcome-status"><span className="status-dot status-green" /> Baseline · passed twice</span><span className="preview-flag"><span>Tax summary</span><b>Off</b></span></figcaption><div className="evidence-window"><div className="evidence-window-bar"><span>◦ ◦ ◦</span><span>Checkout</span><span>↗</span></div><img src="/landing/checkout-baseline.png" alt="Real baseline replay: Northfield checkout confirms sample order SWB-1042 with Tax summary off" /></div><div className="outcome-result"><span>Real baseline browser text</span><b>Order confirmed · sample order SWB-1042</b></div><span className="capture-caption">Original configuration · real browser capture</span></figure>
             <figure className="outcome-card outcome-bad"><figcaption><span className="outcome-status"><span className="status-dot status-red" /> Candidate · failed twice</span><span className="preview-flag preview-flag-bad"><span>Tax summary</span><b>On</b></span></figcaption><div className="evidence-window"><div className="evidence-window-bar"><span>◦ ◦ ◦</span><span>Checkout</span><span>↗</span></div><img src="/landing/checkout-candidate-failure.png" alt="Real candidate replay: the checkout displays ‘We could not calculate your total’ with Tax summary on" /></div><div className="outcome-result outcome-result-failure"><span>Real candidate browser text</span><b>We could not calculate your total. Please try again.</b></div><span className="capture-caption">Candidate configuration · real browser capture</span></figure>
           </div>
-          <div className="hero-evidence-note"><ShieldCheck size={15} /><span>Latest run: a two-flag failure was reduced to Tax summary; two fresh workaround replays passed. Evidence is scoped to one synthetic identity and journey.</span></div>
+          <div className="hero-evidence-note"><ShieldCheck size={15} /><span>Verified example: a two-flag failure was reduced to Tax summary; two fresh workaround replays passed. Evidence is scoped to one synthetic identity and journey.</span></div>
         </div>
       </section>
       <section className="landing-story" id="story">
@@ -195,7 +229,7 @@ function Landing({ onPlayground, onConnect }: { onPlayground: () => void; onConn
         </div>
       </section>
       <section className="landing-observed" id="observed">
-        <div className="observed-heading"><span className="section-label">Latest saved investigation · 08e81cb1</span><h2>Nine real executions. One isolated flag. A verified workaround.</h2><p>Self-hosted Flagsmith evaluated the same recorded checkout for the synthetic identity <b>switchback-acceptance</b>.</p></div>
+        <div className="observed-heading"><span className="section-label">A verified example investigation</span><h2>Nine real executions. One isolated flag. A verified workaround.</h2><p>Self-hosted Flagsmith evaluated the same recorded checkout for the synthetic identity <b>switchback-playground</b>.</p></div>
         <div className="observed-grid">
           <article><span className="observed-number">2</span><b>Baseline passed twice</b><p>New checkout stayed On and Tax summary stayed Off; Inline comments stayed On.</p></article>
           <article><span className="observed-number observed-red">5</span><b>Failure reproduced and isolated</b><p>Two full-candidate failures, one reducer subset test, and two repeated minimal-candidate failures.</p></article>
@@ -203,7 +237,7 @@ function Landing({ onPlayground, onConnect }: { onPlayground: () => void; onConn
         </div>
         <div className="observed-disclaimer"><CheckCircle2 size={16} /><p><b>The original sandbox state was restored and read back.</b> The result covers one synthetic identity, one recorded journey, and one sandbox. It is evidence for this tested baseline, not a universal causal proof.</p></div>
         <details className="observed-run-detail"><summary>Open the exact run and recovery details</summary><div>
-          <p>Investigation <code>08e81cb1-f617-40d5-b1c6-4ef084b44058</code> contains nine real browser executions: two passing baseline runs, two repeatable full-candidate failures, one subset replay isolating <code>tax_summary</code>, two repeated minimal-candidate failures, and two independent workaround passes.</p>
+          <p>The recorded example contains nine real browser executions: two passing baseline runs, two repeatable full-candidate failures, one subset replay isolating <code>tax_summary</code>, two repeated minimal-candidate failures, and two independent workaround passes.</p>
           <p>The candidate changed <code>tax_summary</code> from Off to On and <code>inline_comments</code> from On to Off while <code>checkout_v2</code> stayed On. The workaround kept <code>inline_comments</code> Off and restored <code>tax_summary</code> to Off. Switchback restored all original Flagsmith states after each run and the final readback found no pending recovery.</p>
           <a href="/api/investigations/08e81cb1-f617-40d5-b1c6-4ef084b44058/export" download>Download the real investigation evidence <Download size={13} /></a>
         </div></details>
@@ -223,10 +257,10 @@ function Sidebar({ page, navigate, connected }: { page: Page; navigate: (page: P
     <div className="sidebar-head"><Brand /><span className="sidebar-scope">LOCAL</span></div>
     <div className="workspace-switch" aria-label="Current workspace: Switchback local workspace"><span className="workspace-avatar">S</span><span><b>Switchback</b><small>Local workspace</small></span></div>
     <div className="side-section-label">WORKSPACE</div>
-    <nav className="sidebar-nav">{items.map(({ key, label, icon: Icon }) => <button key={key} className={`nav-item ${page === key ? 'active' : ''}`} onClick={() => navigate(key)}><Icon size={16} /><span>{label}</span></button>)}</nav>
+    <nav className="sidebar-nav">{items.map(({ key, label, icon: Icon }) => <button key={key} className={`nav-item ${page === key ? 'active' : ''}`} aria-label={label} title={label} onClick={() => navigate(key)}><Icon size={16} /><span className="nav-full-label">{label}</span><span className="nav-mobile-label">{key === 'overview' ? 'Home' : key === 'investigations' ? 'Runs' : key === 'release' ? 'Check' : label}</span></button>)}</nav>
     <div className="side-section-label side-label-row">CONNECTION <span className={`mini-status ${connected ? 'on' : ''}`} /></div>
-    <button className={`connection-link ${page === 'connect' || page === 'settings' ? 'selected' : ''}`} onClick={() => navigate('connect')}><span className="connection-icon"><Database size={15} /></span><span><b>Flagsmith</b><small>{connected ? 'Sandbox approved' : 'Not connected'}</small></span><span className={`connection-dot ${connected ? 'connected' : ''}`} /></button>
-    <div className="sidebar-bottom"><div className="sidebar-bottom-rule" /><button className={`nav-item ${page === 'settings' ? 'active' : ''}`} onClick={() => navigate('settings')}><Layers3 size={16} /><span>Settings</span></button><div className="local-note"><span><LockKeyhole size={12} /> LOCAL DATA</span><small>Journeys and evidence stay on this machine.</small></div></div>
+    <button aria-label="Flagsmith" title="Flagsmith" className={`connection-link ${page === 'connect' || page === 'settings' ? 'selected' : ''}`} onClick={() => navigate('connect')}><span className="connection-icon"><Database size={15} /></span><span><b>Flagsmith</b><small>{connected ? 'Sandbox approved' : 'Not connected'}</small></span><span className={`connection-dot ${connected ? 'connected' : ''}`} /></button>
+    <div className="sidebar-bottom"><div className="sidebar-bottom-rule" /><button className={`nav-item ${page === 'settings' ? 'active' : ''}`} aria-label="Settings" title="Settings" onClick={() => navigate('settings')}><Layers3 size={16} /><span>Settings</span></button><div className="local-note"><span><LockKeyhole size={12} /> LOCAL DATA</span><small>Journeys and evidence stay on this machine.</small></div></div>
   </aside>;
 }
 
@@ -259,7 +293,7 @@ function FirstRun({ playground, onCheck, onLaunch, onConnect }: { playground: Pl
       <section className="first-run-choice playground-choice"><div className="choice-head"><span className="choice-icon"><Play size={17} /></span><span className="setup-state"><span className={`status-dot ${playground?.state === 'ready' ? 'status-green' : 'status-amber'}`} /> {playground?.state === 'ready' ? 'INFRASTRUCTURE READY' : 'SETUP REQUIRED'}</span></div><div className="choice-kicker">A · BUILT-IN WORKSPACE</div><h3>Launch interactive playground</h3><p>Use the genuine self-hosted Flagsmith sandbox and its two sample applications. Switchback only marks it ready after live sandbox and app checks pass.</p><div className="choice-meta"><span><Database size={13} /> Flagsmith + Postgres</span><span><Activity size={13} /> Real browser replay</span></div><button className="button button-primary" onClick={onLaunch}><Play size={14} />{playground?.state === 'ready' ? 'Launch sample app' : 'Start interactive playground'}</button></section>
       <section className="first-run-choice connect-choice"><div className="choice-head"><span className="choice-icon"><PlugZap size={17} /></span><span className="setup-state setup-optional">FOR EXISTING PROJECTS</span></div><div className="choice-kicker">B · DEVELOPER CONNECTION</div><h3>Connect my application</h3><p>Use QuickConnect for a self-hosted Flagsmith environment and your own application. The existing isolation and release-safety checks still apply.</p><div className="choice-meta"><span><LockKeyhole size={13} /> Server-held API key</span><span><ShieldCheck size={13} /> Sandbox confirmation</span></div><button className="button button-secondary" onClick={onConnect}>Open QuickConnect <ArrowRight size={14} /></button></section>
     </div>
-    <section className="setup-report"><div className="setup-report-head"><div><span className="panel-kicker">LOCAL PLAYGROUND CHECK</span><h3>{playground?.state === 'ready' ? 'Flagsmith sandbox and sample applications respond' : playground?.flagsmithReachable ? 'Flagsmith responds; bundled setup is incomplete' : 'The built-in playground is not ready yet'}</h3></div><button className="icon-button" aria-label="Recheck playground" title="Recheck playground" onClick={onCheck}><RefreshCw size={15} /></button></div><div className="setup-report-grid"><div className="setup-check"><span className={`setup-check-mark ${playground?.dockerComposeAvailable && playground.dockerComposeCheck === 'available' ? 'check-ready' : playground?.dockerComposeCheck === 'timed-out' || playground?.dockerComposeCheck === 'check-failed' ? 'check-unknown' : ''}`}>{playground?.dockerComposeAvailable ? <Check size={12} /> : playground?.dockerComposeCheck === 'timed-out' || playground?.dockerComposeCheck === 'check-failed' ? <CircleHelp size={12} /> : <X size={12} />}</span><div><b>Docker Compose</b><small>{dockerComposeLabel(playground)}</small></div></div><div className="setup-check"><span className={`setup-check-mark ${playground?.flagsmithReachable ? 'check-ready' : ''}`}>{playground?.flagsmithReachable ? <Check size={12} /> : <X size={12} />}</span><div><b>Genuine Flagsmith</b><small>{playground ? (playground.flagsmithReachable ? `Responding${playground.flagsmithVersion ? ` · ${playground.flagsmithVersion}` : ''}` : 'Not running on port 8000') : 'Checking local runtime…'}</small></div></div><div className="setup-check"><span className={`setup-check-mark ${playground?.sandboxVerified ? 'check-ready' : ''}`}>{playground?.sandboxVerified ? <Check size={12} /> : <X size={12} />}</span><div><b>Bundled sandbox</b><small>{playground ? (playground.sandboxVerified ? 'Credentials verified server-side' : playground.bundledCredentialsConfigured ? 'Verification failed' : 'Credentials not provisioned') : 'Checking local configuration…'}</small></div></div><div className="setup-check"><span className={`setup-check-mark ${playground?.sampleAppsReachable?.every(Boolean) ? 'check-ready' : ''}`}>{playground?.sampleAppsReachable?.every(Boolean) ? <Check size={12} /> : <X size={12} />}</span><div><b>Sample applications</b><small>{playground ? `${playground.sampleAppsReachable.filter(Boolean).length} of 2 responding` : 'Checking local configuration…'}</small></div></div><div className="setup-check"><span className="setup-check-mark"><HardDrive size={12} /></span><div><b>Host resources</b><small>{playground ? `${(playground.totalMemoryBytes / (1024 ** 3)).toFixed(0)} GiB RAM · ${(playground.availableDiskBytes / (1024 ** 3)).toFixed(1)} GiB free` : 'Reading memory and storage…'}</small></div></div></div><div className="setup-report-foot"><span><AlertCircle size={14} />{playground?.blockers[0] ?? (!playground ? 'Checking live services. No investigation will start until Flagsmith and both sample applications respond.' : playground.state === 'ready' ? 'The bundled playground is healthy. Record a journey or continue with a saved browser path.' : 'The runtime check returned no blocker detail. Recheck setup or connect a separate non-production project.')}</span><a href="https://docs.flagsmith.com/getting-started/run-locally-with-a-coding-agent" target="_blank" rel="noreferrer">Official setup requirements <ExternalLink size={12} /></a></div><small className="setup-report-note">Service health is live; saved paths and investigation history only appear after genuine recordings and browser runs.</small></section>
+    <section className="setup-report"><div className="setup-report-head"><div><span className="panel-kicker">LOCAL PLAYGROUND CHECK</span><h3>{playground?.state === 'ready' ? 'Flagsmith sandbox and sample applications respond' : playground?.flagsmithReachable ? 'Flagsmith responds; bundled setup is incomplete' : 'The built-in playground is not ready yet'}</h3></div><button className="icon-button" aria-label="Recheck playground" title="Recheck playground" onClick={onCheck}><RefreshCw size={15} /></button></div><div className="setup-report-grid"><div className="setup-check"><span className={`setup-check-mark ${playground?.dockerComposeAvailable && playground.dockerComposeCheck === 'available' ? 'check-ready' : playground?.dockerComposeCheck === 'timed-out' || playground?.dockerComposeCheck === 'check-failed' ? 'check-unknown' : ''}`}>{playground?.dockerComposeAvailable ? <Check size={12} /> : playground?.dockerComposeCheck === 'timed-out' || playground?.dockerComposeCheck === 'check-failed' ? <CircleHelp size={12} /> : <X size={12} />}</span><div><b>Containers · optional</b><small>{dockerComposeLabel(playground)}</small></div></div><div className="setup-check"><span className={`setup-check-mark ${playground?.flagsmithReachable ? 'check-ready' : ''}`}>{playground?.flagsmithReachable ? <Check size={12} /> : <X size={12} />}</span><div><b>Genuine Flagsmith</b><small>{playground ? (playground.flagsmithReachable ? `Responding${playground.flagsmithVersion ? ` · ${playground.flagsmithVersion}` : ''}` : 'Not running on port 8000') : 'Checking local runtime…'}</small></div></div><div className="setup-check"><span className={`setup-check-mark ${playground?.sandboxVerified ? 'check-ready' : ''}`}>{playground?.sandboxVerified ? <Check size={12} /> : <X size={12} />}</span><div><b>Bundled sandbox</b><small>{playground ? (playground.sandboxVerified ? 'Credentials verified server-side' : playground.bundledCredentialsConfigured ? 'Verification failed' : 'Credentials not provisioned') : 'Checking local configuration…'}</small></div></div><div className="setup-check"><span className={`setup-check-mark ${playground?.sampleAppsReachable?.every(Boolean) ? 'check-ready' : ''}`}>{playground?.sampleAppsReachable?.every(Boolean) ? <Check size={12} /> : <X size={12} />}</span><div><b>Sample applications</b><small>{playground ? `${playground.sampleAppsReachable.filter(Boolean).length} of 2 responding` : 'Checking local configuration…'}</small></div></div><div className="setup-check"><span className="setup-check-mark"><HardDrive size={12} /></span><div><b>Host resources</b><small>{playground ? `${(playground.totalMemoryBytes / (1024 ** 3)).toFixed(0)} GiB RAM · ${(playground.availableDiskBytes / (1024 ** 3)).toFixed(1)} GiB free` : 'Reading memory and storage…'}</small></div></div></div><div className="setup-report-foot"><span><AlertCircle size={14} />{playground?.blockers[0] ?? (!playground ? 'Checking live services. No investigation will start until Flagsmith and both sample applications respond.' : playground.state === 'ready' ? 'The bundled playground is healthy. Record a journey or continue with a saved browser path.' : 'The runtime check returned no blocker detail. Recheck setup or connect a separate non-production project.')}</span><a href="https://docs.flagsmith.com/getting-started/run-locally-with-a-coding-agent" target="_blank" rel="noreferrer">Official setup requirements <ExternalLink size={12} /></a></div><small className="setup-report-note">Service health is live; saved paths and investigation history only appear after genuine recordings and browser runs.</small></section>
   </div>;
 }
 
@@ -313,6 +347,7 @@ function JourneyEditor({ onSaved, onCancel }: { onSaved: (journey: Journey) => v
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  useModalAccessibility(onCancel, true, saving);
   async function save() {
     if (!name.trim() || !appUrl.trim()) return setError('Add a name and application URL.');
     if (!steps.some((step) => step.type === 'assert-text')) return setError('Add at least one visible text assertion to define a successful journey.');
@@ -333,9 +368,9 @@ function JourneyEditor({ onSaved, onCancel }: { onSaved: (journey: Journey) => v
     <div className="modal-head"><div><span className="panel-kicker">JOURNEY EDITOR</span><h2 id="journey-modal-title">New browser journey</h2></div><button className="icon-button" aria-label="Close editor" onClick={onCancel}><X size={17} /></button></div>
     <label className="field"><span>Journey name</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Checkout · confirm an order" /></label>
     <label className="field"><span>Application URL</span><input value={appUrl} onChange={(e) => setAppUrl(e.target.value)} placeholder="http://127.0.0.1:4175" /><small>Switchback will allow browser requests only to this origin and the configured Flagsmith origin.</small></label>
-    <div className="steps-header"><span>REPLAY STEPS</span><small>{steps.length} steps · no live browser recording yet</small></div>
+    <div className="steps-header"><span>REPLAY STEPS</span><small>{steps.length} steps · manual editor</small></div>
     <div className="steps-list">{steps.map((step, index) => <div className="step-row" key={step.id}><span className="step-index">{String(index + 1).padStart(2, '0')}</span><span className="step-type">{step.type.replace('-', ' ')}</span><span className="step-description">{step.type === 'assert-text' ? `${step.label} → “${step.expected}”` : step.type === 'fill' ? `${step.label} · synthetic value` : step.type === 'navigate' ? step.path : step.label}</span><button className="icon-button tiny" onClick={() => setSteps((current) => current.filter((item) => item.id !== step.id))} aria-label="Remove step"><Trash2 size={13} /></button></div>)}{!steps.length && <div className="steps-empty">Define a short sequence, then add an assertion that describes the working outcome.</div>}</div>
-    <div className="step-builder"><div className="step-builder-head"><span className="panel-kicker">ADD A STEP</span><select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}><option value="click">Click</option><option value="fill">Fill synthetic field</option><option value="assert-text">Assert visible text</option><option value="navigate">Navigate</option></select></div>
+    <div className="step-builder"><div className="step-builder-head"><span className="panel-kicker">ADD A STEP</span><select aria-label="Step type" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}><option value="click">Click</option><option value="fill">Fill synthetic field</option><option value="assert-text">Assert visible text</option><option value="navigate">Navigate</option></select></div>
       <div className="step-fields"><label className="field"><span>{kind === 'navigate' ? 'Path on the app origin' : 'Stable CSS selector'}</span><input value={selector} onChange={(e) => setSelector(e.target.value)} placeholder={kind === 'navigate' ? '/' : '[data-testid="continue"]'} /></label>{kind !== 'navigate' && <label className="field"><span>Step label</span><input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Continue to confirmation" /></label>}{(kind === 'fill' || kind === 'assert-text') && <label className="field"><span>{kind === 'fill' ? 'Synthetic value' : 'Expected text'}</span><input value={value} onChange={(e) => setValue(e.target.value)} placeholder={kind === 'fill' ? 'Only test data' : 'Order confirmed'} /></label>}</div>
       {kind === 'fill' && <div className="safety-hint"><ShieldCheck size={13} />Do not add passwords, payment details, contact information, or real user data. Filled values are stored with this local journey.</div>}
       <button className="button button-secondary button-small" disabled={!selector || (kind !== 'navigate' && !label) || ((kind === 'fill' || kind === 'assert-text') && !value)} onClick={addStep}><Plus size={14} /> Add step</button>
@@ -358,6 +393,7 @@ function JourneysPage({ journeys, connected, onRefresh, onStart, onConnect }: { 
   const [successText, setSuccessText] = useState('');
   const [busy, setBusy] = useState(false);
   const [recordingError, setRecordingError] = useState<string | null>(null);
+  useModalAccessibility(() => setShowRecorderSetup(false), showRecorderSetup, busy);
   const refreshRecording = useCallback(async () => {
     const result = await api.recording();
     setRecording(result.recording);
@@ -532,6 +568,7 @@ function RunDialog({ journey, connection, initialMode, onClose, onReplay, onInve
   const [candidateFlags, setCandidateFlags] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useModalAccessibility(onClose, true, busy);
   async function start() {
     setBusy(true); setError(null);
     try {
@@ -557,6 +594,13 @@ export default function App() {
   const [runMode, setRunMode] = useState<'replay' | 'investigation'>('investigation');
   const [activeJob, setActiveJob] = useState<Job | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const launching = useRef(false);
+  const [launchPending, setLaunchPending] = useState(false);
+  useEffect(() => {
+    if (!toast?.startsWith('The genuine Flagsmith sandbox is connected.')) return;
+    const timer = window.setTimeout(() => setToast(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
   const [showPlaygroundGuide, setShowPlaygroundGuide] = useState(savedGuideVisibility);
 
   function setGuideVisible(visible: boolean) {
@@ -623,6 +667,9 @@ export default function App() {
     }
   }
   async function launchPlayground() {
+    if (launching.current) return;
+    launching.current = true;
+    setLaunchPending(true);
     const sampleWindow = window.open('about:blank', '_blank');
     if (sampleWindow) sampleWindow.opener = null;
     navigate('investigations');
@@ -647,6 +694,9 @@ export default function App() {
       } catch { /* Keep the launch failure from the server if its readiness check is also unavailable. */ }
       navigate('overview');
       setToast(launchMessage);
+    } finally {
+      launching.current = false;
+      setLaunchPending(false);
     }
   }
   async function runGuidedInvestigation(journey: Journey) {
@@ -671,6 +721,7 @@ export default function App() {
     try { return new URL(journey.appUrl).origin === 'http://127.0.0.1:4175'; } catch { return false; }
   });
   return <div className="app-shell"><Sidebar page={page} navigate={navigate} connected={Boolean(connection)} /><main className="app-main"><Topbar page={page} connected={Boolean(connection)} onNavigate={navigate} onHelp={resumeGuide} />
+    {launchPending && <div className="notice-bar" role="status"><LoaderCircle className="spin" size={16} /><span>Preparing your playground and checking the real Flagsmith sandbox…</span></div>}
     {error && <div className="global-error"><AlertCircle size={14} />{error}</div>}
     {showPlaygroundGuide && page !== 'investigations' && <div className="guide-resume-bar"><div><b>{connection ? 'Playground walkthrough paused' : 'Playground walkthrough saved'}</b><small>{connection ? savedSampleJourney ? 'Your checkout journey is saved. Resume here to run or review its genuine investigation.' : 'Record the checkout path and success text, save it, then return here to investigate.' : 'Reconnect to the bundled Flagsmith playground to resume your recorded steps.'}</small></div><button className="button button-secondary button-small" onClick={resumeGuide}>{connection ? 'Resume walkthrough' : 'Reconnect playground'} <ArrowRight size={13} /></button></div>}
     {page === 'overview' && <Overview status={statusWithConnection} journeys={journeys} experiments={experiments} connected={Boolean(connection)} playground={playground} onCheckPlayground={() => void refreshPlayground()} onLaunchPlayground={() => void launchPlayground()} onConnect={() => navigate('connect')} onNavigate={navigate} activeJob={activeJob} />}
@@ -681,6 +732,6 @@ export default function App() {
     {page === 'settings' && <Settings onDeleteData={deleteData} status={statusWithConnection} error={error} />}
   </main>
   {runJourney && connection && <RunDialog journey={runJourney} connection={connection} initialMode={runMode} onClose={() => setRunJourney(null)} onReplay={queueReplay} onInvestigate={queueInvestigation} />}
-  {toast && <div className="toast"><span>{toast}</span><button onClick={() => setToast(null)}><X size={13} /></button></div>}
+  {toast && <div className="toast"><span>{toast}</span><button aria-label="Dismiss message" onClick={() => setToast(null)}><X size={13} /></button></div>}
   </div>;
 }
