@@ -1,0 +1,13 @@
+{
+  "name": "@switchback/flagsmith-adapter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Small browser bridge for exposing genuine Flagsmith evaluations to Switchback replay.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "@flagsmith/flagsmith": "^12.6.0"
+  }
+}

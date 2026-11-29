@@ -1,0 +1,44 @@
+services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${SWITCHBACK_POSTGRES_PASSWORD:?Generate the local playground environment file first}
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+    shm_size: 128mb
+
+  migrate-db:
+    image: docker.flagsmith.com/flagsmith/flagsmith:2.295.2
+    environment:
+      DATABASE_URL: postgresql://postgres:${SWITCHBACK_POSTGRES_PASSWORD}@postgres:5432/flagsmith
+      DJANGO_SECRET_KEY: ${SWITCHBACK_DJANGO_SECRET_KEY}
+      WAREHOUSE_CREDENTIALS_SECRET: ${SWITCHBACK_WAREHOUSE_SECRET}
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+  flagsmith:
+    image: docker.flagsmith.com/flagsmith/flagsmith:2.295.2
+    ports: !override
+      - target: 8000
+        published: "8000"
+        host_ip: 127.0.0.1
+        protocol: tcp
+    environment:
+      DATABASE_URL: postgresql://postgres:${SWITCHBACK_POSTGRES_PASSWORD}@postgres:5432/flagsmith
+      DJANGO_SECRET_KEY: ${SWITCHBACK_DJANGO_SECRET_KEY}
+      WAREHOUSE_CREDENTIALS_SECRET: ${SWITCHBACK_WAREHOUSE_SECRET}
+      TASK_RUN_METHOD: SYNCHRONOUSLY
+      GUNICORN_WORKERS: "1"
+      GUNICORN_THREADS: "2"
+    deploy:
+      resources:
+        limits:
+          memory: 2560M
+
+  flagsmith-task-processor:
+    image: docker.flagsmith.com/flagsmith/flagsmith:2.295.2
+    profiles:
+      - optional-task-processor

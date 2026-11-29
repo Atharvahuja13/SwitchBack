@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.switchback/
+.switchback-e2e/
+outputs/
+.env
+.env.*
+!.env.example
+!**/.env.example
+playwright-report/
+test-results/
+*.log
+.DS_Store
